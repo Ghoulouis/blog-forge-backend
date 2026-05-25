@@ -40,10 +40,10 @@ func (s *AuthService) Register(req *model.RegisterRequest) error {
 	if err != nil {
 		return err
 	}
-
+	hashedPasswordStr := string(hashedPassword)
 	user := model.User{
 		Email:    req.Email,
-		Password: string(hashedPassword),
+		Password: &hashedPasswordStr,
 	}
 
 	return s.UserRepo.Create(&user)
@@ -56,8 +56,12 @@ func (s *AuthService) Login(req *model.LoginRequest) (string, error) {
 		return "", errors.New("invalid credentials")
 	}
 
+	if user.Password == nil {
+		return "", errors.New("invalid credentials")
+	}
+
 	err = bcrypt.CompareHashAndPassword(
-		[]byte(user.Password),
+		[]byte(*user.Password),
 		[]byte(req.Password),
 	)
 

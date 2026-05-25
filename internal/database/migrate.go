@@ -12,6 +12,12 @@ func AutoMigrate(db *gorm.DB) {
 	err := db.AutoMigrate(
 		&model.User{},
 		&model.Article{},
+		&model.ImageRequest{},
+		&model.Image{},
+		&model.CoinPackage{},
+		&model.Wallet{},
+		&model.WalletTransaction{},
+		&model.PaymentOrder{},
 	)
 
 	if err != nil {

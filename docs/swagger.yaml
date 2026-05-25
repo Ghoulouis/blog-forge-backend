@@ -26,6 +26,27 @@ definitions:
       token:
         type: string
     type: object
+  model.CoinPackage:
+    properties:
+      bonusCoin:
+        type: integer
+      code:
+        type: string
+      coinAmount:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: string
+      isActive:
+        type: boolean
+      name:
+        type: string
+      priceVND:
+        type: integer
+      updatedAt:
+        type: string
+    type: object
   model.CreateArticleRequest:
     properties:
       content:
@@ -36,6 +57,45 @@ definitions:
         type: string
     required:
     - title
+    type: object
+  model.CreateImageRequest:
+    properties:
+      imageKeys:
+        items:
+          type: string
+        type: array
+      numImages:
+        maximum: 3
+        minimum: 1
+        type: integer
+      prompt:
+        maxLength: 1000
+        type: string
+    required:
+    - imageKeys
+    - numImages
+    type: object
+  model.CreateImageRequestResponse:
+    properties:
+      coinCost:
+        type: integer
+      requestId:
+        type: integer
+      status:
+        type: string
+    type: object
+  model.CreateTopupOrderRequest:
+    properties:
+      coin_package_id:
+        type: string
+    required:
+    - coin_package_id
+    type: object
+  model.ErrorResponse:
+    properties:
+      error:
+        example: internal server error
+        type: string
     type: object
   model.GenerateArticleRequest:
     properties:
@@ -54,6 +114,42 @@ definitions:
     - email
     - password
     type: object
+  model.PresignUploadFileRequest:
+    properties:
+      contentType:
+        type: string
+      filename:
+        type: string
+      size:
+        type: integer
+    required:
+    - contentType
+    - filename
+    - size
+    type: object
+  model.PresignUploadItem:
+    properties:
+      key:
+        type: string
+      uploadUrl:
+        type: string
+    type: object
+  model.PresignUploadRequest:
+    properties:
+      files:
+        items:
+          $ref: '#/definitions/model.PresignUploadFileRequest'
+        type: array
+    required:
+    - files
+    type: object
+  model.PresignUploadResponse:
+    properties:
+      uploads:
+        items:
+          $ref: '#/definitions/model.PresignUploadItem'
+        type: array
+    type: object
   model.RegisterRequest:
     properties:
       email:
@@ -64,6 +160,19 @@ definitions:
     required:
     - email
     - password
+    type: object
+  model.Wallet:
+    properties:
+      balance:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: string
+      updatedAt:
+        type: string
+      user_id:
+        type: integer
     type: object
 host: localhost:8080
 info:
@@ -171,6 +280,51 @@ paths:
       summary: Generate AI article
       tags:
       - articles
+  /auth/google/callback:
+    get:
+      description: Handle Google OAuth callback, create or link user, then redirect
+        to frontend with JWT token
+      parameters:
+      - description: Google authorization code
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: OAuth state
+        in: query
+        name: state
+        type: string
+      produces:
+      - application/json
+      responses:
+        "307":
+          description: Temporary Redirect
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Google OAuth callback
+      tags:
+      - Auth
+  /auth/google/login:
+    get:
+      description: Redirect user to Google OAuth consent screen
+      produces:
+      - application/json
+      responses:
+        "307":
+          description: Temporary Redirect
+          schema:
+            type: string
+      summary: Redirect to Google login
+      tags:
+      - Auth
   /auth/login:
     post:
       consumes:
@@ -226,6 +380,50 @@ paths:
       summary: Register user
       tags:
       - auth
+  /coin-packages:
+    get:
+      consumes:
+      - application/json
+      description: Trả về danh sách các gói coin đang hoạt động
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.CoinPackage'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Lấy danh sách gói coin
+      tags:
+      - Coin
+  /image-requests:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Create image generation request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateImageRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/model.CreateImageRequestResponse'
+      security:
+      - BearerAuth: []
+      summary: Create image generation request
+      tags:
+      - image-requests
   /me:
     get:
       description: Get authenticated user info
@@ -247,6 +445,84 @@ paths:
       summary: Get current user
       tags:
       - users
+  /payment/topup:
+    post:
+      consumes:
+      - application/json
+      description: Tạo đơn top-up coin cho người dùng
+      parameters:
+      - description: Thông tin đơn top-up
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateTopupOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.CoinPackage'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tạo đơn top-up coin
+      tags:
+      - Payment
+  /uploads/presign:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Upload files metadata
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.PresignUploadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.PresignUploadResponse'
+      security:
+      - BearerAuth: []
+      summary: Create presigned URLs for image upload
+      tags:
+      - uploads
+  /wallet/me:
+    get:
+      consumes:
+      - application/json
+      description: Tự động tạo ví nếu user chưa có
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.Wallet'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Lấy ví của user hiện tại
+      tags:
+      - Coin
 securityDefinitions:
   BearerAuth:
     description: Enter JWT token
